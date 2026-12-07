@@ -428,6 +428,9 @@ var setInWindow = require('setInWindow');
 var setCookie = require('setCookie');
 var getCookieValues = require('getCookieValues');
 
+// A blank field must stay unset: makeNumber turns it into NaN, which ndp.js sends as a value.
+const optionalNumber = (value) => (value === undefined || value === null || value === '') ? undefined : makeNumber(value);
+
 function mergeObjects() {
     var res = {};
     for(var i = 0; i < arguments.length; ++i) {
@@ -500,7 +503,8 @@ function bootstrap() {
   var initData = mergeObjects(data, additionalInitData);
 
   if (data.restricted_data_usage) {
-      ndp('restrictedDataUsage', makeNumber(data.restricted_data_usage_country), makeNumber(data.restricted_data_usage_state));
+      // ndp.js reads restrictedDataUsage as (flag, country, state).
+      ndp('restrictedDataUsage', 1, optionalNumber(data.restricted_data_usage_country), optionalNumber(data.restricted_data_usage_state));
   }
 
   if (data.user_attributes) {
@@ -1228,6 +1232,68 @@ scenarios:
 
     runCode(mockData);
 
+    assertApi('gtmOnSuccess').wasCalled();
+
+- name: RDU On With Geo Sends Flag Then Country And State
+  code: |-
+    mockData = {
+      pixel_id: '550e8400-e29b-41d4-a716-446655440000',
+      restricted_data_usage: true,
+      restricted_data_usage_country: '1',
+      restricted_data_usage_state: '1005'
+    };
+
+    let rduArgs;
+    mock('copyFromWindow', key => {
+      if (key === 'ndp') return function() {
+        if (arguments[0] === 'restrictedDataUsage') {
+          rduArgs = [arguments[1], arguments[2], arguments[3]];
+        }
+      };
+    });
+
+    runCode(mockData);
+
+    assertThat(rduArgs, 'flag is 1, then country, then state').isEqualTo([1, 1, 1005]);
+    assertApi('gtmOnSuccess').wasCalled();
+- name: RDU On Without Geo Sends Flag Only
+  code: |-
+    mockData = {
+      pixel_id: '550e8400-e29b-41d4-a716-446655440000',
+      restricted_data_usage: true,
+      restricted_data_usage_country: '',
+      restricted_data_usage_state: undefined
+    };
+
+    let rduArgs;
+    mock('copyFromWindow', key => {
+      if (key === 'ndp') return function() {
+        if (arguments[0] === 'restrictedDataUsage') {
+          rduArgs = [arguments[1], arguments[2], arguments[3]];
+        }
+      };
+    });
+
+    runCode(mockData);
+
+    assertThat(rduArgs, 'blank geo stays unset, never NaN').isEqualTo([1, undefined, undefined]);
+    assertApi('gtmOnSuccess').wasCalled();
+- name: RDU Off Does Not Call restrictedDataUsage
+  code: |-
+    mockData = {pixel_id: '550e8400-e29b-41d4-a716-446655440000', restricted_data_usage: false};
+
+    let rduCalled = false;
+    mock('copyFromWindow', key => {
+      if (key === 'ndp') return function() {
+        if (arguments[0] === 'restrictedDataUsage') {
+          rduCalled = true;
+        }
+      };
+    });
+
+    runCode(mockData);
+
+    assertThat(rduCalled, 'no RDU command when the checkbox is off').isFalse();
     assertApi('gtmOnSuccess').wasCalled();
 
 setup: |-
