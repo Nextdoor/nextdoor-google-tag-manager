@@ -17,9 +17,11 @@ documentation: "https://help.nextdoor.com/s/article/About-Neighborhood-Ad-Center
 versions:
 
   # Latest version
+  - sha: 17a1a0aab616ef1a48228075223af5f05b1bd410
+    changeNotes: Fix Restricted Data Usage so the pixel sends rdu=1 with the selected country and state, and never NaN.
+  # Older versions
   - sha: ec57686c93caf6a32fed618d6bef88b663b4ebd2
     changeNotes: Fix hash detection in sandboxed JS (replace regex and unsupported APIs with indexOf, add non-string type guard).
-  # Older versions
   - sha: 5add0d4b2c2cf068c86b1156d0148a9d279c48ac
     changeNotes: Fix hash detection in sandboxed JS (replace regex with charCodeAt checks, add non-string type guard).
   - sha: f58087924cd6fcac2a3bc628f03be714215a9359
